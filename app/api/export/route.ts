@@ -60,7 +60,7 @@ export async function GET(req: Request) {
 
   // ── Row 1: Title (A1:BH1 merged) ───────────────────────────────────────
   ws.getRow(1).getCell(COL.A).value =
-    `List of Platform Return trains attended for Terminal Coach Cleaning during the month of ${monthName}`
+    `List of Primary trains attended for Mechanized Coach Cleaning during the month of ${monthName}`
   ws.getRow(1).getCell(COL.A).font      = { bold: true, size: 11 }
   ws.getRow(1).getCell(COL.A).alignment = { horizontal: 'center', vertical: 'middle' }
 
