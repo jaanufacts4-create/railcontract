@@ -425,6 +425,7 @@ export async function GET(req: Request) {
     const dExtFormula = dayExtRows.length ? dayExtRows.map(r => `D${r}`).join('+') : '0'
 
     // Row 1: "Day Total" / AC — carries all penalty SUM formulas
+    const dayTotStart = currentRow
     const totRow = ws.getRow(currentRow)
     totRow.getCell(COL.A).value  = new Date(date)
     totRow.getCell(COL.A).numFmt = 'DD-MM-YYYY'
@@ -465,6 +466,15 @@ export async function GET(req: Request) {
       cell.border = { top: { style: 'hair' }, bottom: { style: 'thin' } }
       cell.alignment = { horizontal: 'center' }
     })
+
+    // Merge A, B, and penalty cols (AO/AP/AQ/BH) across all 3 Day Total rows
+    const dayTotEnd = currentRow
+    ws.mergeCells(dayTotStart, COL.A,  dayTotEnd, COL.A)
+    ws.mergeCells(dayTotStart, COL.B,  dayTotEnd, COL.B)
+    ws.mergeCells(dayTotStart, COL.AO, dayTotEnd, COL.AO)
+    ws.mergeCells(dayTotStart, COL.AP, dayTotEnd, COL.AP)
+    ws.mergeCells(dayTotStart, COL.AQ, dayTotEnd, COL.AQ)
+    ws.mergeCells(dayTotStart, COL.BH, dayTotEnd, COL.BH)
 
     grandAO += dayAOTotal
     grandAP += dayAPTotal
@@ -784,6 +794,7 @@ export async function GET(req: Request) {
     const iExtFormula = intExtRows.length ? intExtRows.map(r => `D${r}`).join('+') : '0'
 
     // Row 1: "Day Total" / AC — carries all penalty SUM formulas
+    const intTotStart = iRow
     const dr = ws2.getRow(iRow)
     dr.getCell(COL.A).value  = new Date(date)
     dr.getCell(COL.A).numFmt = 'DD-MM-YYYY'
@@ -824,6 +835,14 @@ export async function GET(req: Request) {
       cell.border = { top: { style: 'hair' }, bottom: { style: 'thin' } }
       cell.alignment = { horizontal: 'center' }
     })
+
+    // Merge A, B, and penalty cols (AO/AP/AQ/BH) across all 3 Intensive Day Total rows
+    ws2.mergeCells(intTotStart, COL.A,  iRow, COL.A)
+    ws2.mergeCells(intTotStart, COL.B,  iRow, COL.B)
+    ws2.mergeCells(intTotStart, COL.AO, iRow, COL.AO)
+    ws2.mergeCells(intTotStart, COL.AP, iRow, COL.AP)
+    ws2.mergeCells(intTotStart, COL.AQ, iRow, COL.AQ)
+    ws2.mergeCells(intTotStart, COL.BH, iRow, COL.BH)
 
     igAC  += dayIntAC
     igNAC += dayIntNAC
