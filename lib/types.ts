@@ -9,7 +9,7 @@ export const COACH_TYPE_MAP: Record<string, CoachCategory> = {
   GEN: 'GEN',  // Generator / brake van — not attended
 
   // ── Legacy codes (backward compat for existing train master data) ──────────
-  LWFCZAC: 'AC',
+  LWFCZAC: 'NAC', // LWF Coach Zero-AC — non-AC coach, billed as NAC
   LWACCN:  'AC',
   LWCBAC:  'AC',
   LWACZAC: 'AC',
