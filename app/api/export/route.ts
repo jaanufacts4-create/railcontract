@@ -311,7 +311,7 @@ export async function GET(req: Request) {
             row.getCell(COL.AT + i - 1).value = annexMap[i] ?? 0
           }
           row.getCell(COL.AT + 13).value = mpPenalty   // BG = penalty-14 (MP shortage)
-          row.getCell(COL.BH).value = tripBH            // total of AT:BG
+          row.getCell(COL.BH).value = { formula: `=SUM(AT${rowNum}:BG${rowNum})`, result: tripBH }
         }
 
         row.getCell(COL.C).value = section
@@ -346,10 +346,10 @@ export async function GET(req: Request) {
           }
         }
 
-        // Set section penalty total column
-        if (section === 'AC')       row.getCell(COL.AO).value = acSlabResult.totalPenalty
-        if (section === 'NAC')      row.getCell(COL.AP).value = nacSlabResult.totalPenalty
-        if (section === 'Exterior') row.getCell(COL.AQ).value = extSlabResult?.totalPenalty ?? 0
+        // Set section penalty total column (Excel SUM formula for transparency)
+        if (section === 'AC')       row.getCell(COL.AO).value = { formula: `=SUM(AJ${rowNum}:AN${rowNum})`, result: acSlabResult.totalPenalty }
+        if (section === 'NAC')      row.getCell(COL.AP).value = { formula: `=SUM(AJ${rowNum}:AN${rowNum})`, result: nacSlabResult.totalPenalty }
+        if (section === 'Exterior') row.getCell(COL.AQ).value = { formula: `=SUM(AJ${rowNum}:AN${rowNum})`, result: extSlabResult?.totalPenalty ?? 0 }
 
         // Style
         row.eachCell({ includeEmpty: false }, cell => {
@@ -405,15 +405,50 @@ export async function GET(req: Request) {
       currentRow += 3
     }
 
-    // ── Day totals row ──────────────────────────────────────────────────
+    // ── Day breakdown rows (AC / NAC / Exterior) + combined Day Total ────
+    const dayEndRow = currentRow - 1
+    // AC breakdown sub-row
+    const acBrkRow = ws.getRow(currentRow)
+    acBrkRow.getCell(COL.B).value  = 'AC'
+    acBrkRow.getCell(COL.AO).value = { formula: `=SUM(AO${dayStartRow}:AO${dayEndRow})`, result: r2(dayAOTotal) }
+    acBrkRow.eachCell({ includeEmpty: false }, cell => {
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: LIGHT_BLUE } }
+      cell.font = { italic: true, bold: true, size: 9 }
+      cell.border = { top: { style: 'hair' }, bottom: { style: 'hair' }, left: { style: 'hair' }, right: { style: 'hair' } }
+      cell.alignment = { horizontal: 'center' }
+    })
+    currentRow++
+    // NAC breakdown sub-row
+    const nacBrkRow = ws.getRow(currentRow)
+    nacBrkRow.getCell(COL.B).value  = 'NAC'
+    nacBrkRow.getCell(COL.AP).value = { formula: `=SUM(AP${dayStartRow}:AP${dayEndRow})`, result: r2(dayAPTotal) }
+    nacBrkRow.eachCell({ includeEmpty: false }, cell => {
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: LIGHT_GREEN } }
+      cell.font = { italic: true, bold: true, size: 9 }
+      cell.border = { top: { style: 'hair' }, bottom: { style: 'hair' }, left: { style: 'hair' }, right: { style: 'hair' } }
+      cell.alignment = { horizontal: 'center' }
+    })
+    currentRow++
+    // Exterior breakdown sub-row
+    const extBrkRow = ws.getRow(currentRow)
+    extBrkRow.getCell(COL.B).value  = 'Exterior'
+    extBrkRow.getCell(COL.AQ).value = { formula: `=SUM(AQ${dayStartRow}:AQ${dayEndRow})`, result: r2(dayAQTotal) }
+    extBrkRow.eachCell({ includeEmpty: false }, cell => {
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: LIGHT_ORG } }
+      cell.font = { italic: true, bold: true, size: 9 }
+      cell.border = { top: { style: 'hair' }, bottom: { style: 'hair' }, left: { style: 'hair' }, right: { style: 'hair' } }
+      cell.alignment = { horizontal: 'center' }
+    })
+    currentRow++
+    // Combined Day Total row
     const totRow = ws.getRow(currentRow)
     totRow.getCell(COL.A).value  = new Date(date)
     totRow.getCell(COL.A).numFmt = 'DD-MM-YYYY'
     totRow.getCell(COL.B).value  = 'Day Total'
-    totRow.getCell(COL.AO).value = r2(dayAOTotal)
-    totRow.getCell(COL.AP).value = r2(dayAPTotal)
-    totRow.getCell(COL.AQ).value = r2(dayAQTotal)
-    totRow.getCell(COL.BH).value = r2(dayBHTotal)
+    totRow.getCell(COL.AO).value = { formula: `=SUM(AO${dayStartRow}:AO${dayEndRow})`, result: r2(dayAOTotal) }
+    totRow.getCell(COL.AP).value = { formula: `=SUM(AP${dayStartRow}:AP${dayEndRow})`, result: r2(dayAPTotal) }
+    totRow.getCell(COL.AQ).value = { formula: `=SUM(AQ${dayStartRow}:AQ${dayEndRow})`, result: r2(dayAQTotal) }
+    totRow.getCell(COL.BH).value = { formula: `=SUM(BH${dayStartRow}:BH${dayEndRow})`, result: r2(dayBHTotal) }
     totRow.eachCell({ includeEmpty: false }, cell => {
       cell.fill   = { type: 'pattern', pattern: 'solid', fgColor: { argb: TOTAL_BG } }
       cell.font   = { bold: true, size: 9 }
@@ -562,6 +597,7 @@ export async function GET(req: Request) {
   for (const [date, trips] of byDate) {
     let dayIntAC = 0, dayIntNAC = 0, dayIntExt = 0, dayIntBH = 0
     let anyIntensive = false
+    const dayIntStartRow = iRow   // first potential row for this date
 
     for (const trip of trips) {
       const tripId  = trip.id as number
@@ -674,7 +710,7 @@ export async function GET(req: Request) {
           row.getCell(COL.AL).value = slab.penalty10pct
           row.getCell(COL.AM).value = slab.penalty20pct
           row.getCell(COL.AN).value = slab.penalty100pct
-          row.getCell(penaltyCol).value = r2(slab.totalPenalty)
+          row.getCell(penaltyCol).value = { formula: `=SUM(AJ${rowNum}:AN${rowNum})`, result: r2(slab.totalPenalty) }
         }
 
         row.eachCell({ includeEmpty: false }, cell => {
@@ -718,15 +754,50 @@ export async function GET(req: Request) {
 
     if (!anyIntensive) continue
 
-    // Day total
+    // ── Intensive breakdown rows (AC / NAC / Exterior) + combined Day Total
+    const intDayEndRow = iRow - 1
+    // AC breakdown
+    const iAcBrk = ws2.getRow(iRow)
+    iAcBrk.getCell(COL.B).value  = 'AC'
+    iAcBrk.getCell(COL.AO).value = { formula: `=SUM(AO${dayIntStartRow}:AO${intDayEndRow})`, result: r2(dayIntAC) }
+    iAcBrk.eachCell({ includeEmpty: false }, cell => {
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: LIGHT_PURPLE } }
+      cell.font = { italic: true, bold: true, size: 9 }
+      cell.border = { top: { style: 'hair' }, bottom: { style: 'hair' }, left: { style: 'hair' }, right: { style: 'hair' } }
+      cell.alignment = { horizontal: 'center' }
+    })
+    iRow++
+    // NAC breakdown
+    const iNacBrk = ws2.getRow(iRow)
+    iNacBrk.getCell(COL.B).value  = 'NAC'
+    iNacBrk.getCell(COL.AP).value = { formula: `=SUM(AP${dayIntStartRow}:AP${intDayEndRow})`, result: r2(dayIntNAC) }
+    iNacBrk.eachCell({ includeEmpty: false }, cell => {
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: LIGHT_LAVNAC } }
+      cell.font = { italic: true, bold: true, size: 9 }
+      cell.border = { top: { style: 'hair' }, bottom: { style: 'hair' }, left: { style: 'hair' }, right: { style: 'hair' } }
+      cell.alignment = { horizontal: 'center' }
+    })
+    iRow++
+    // Exterior breakdown
+    const iExtBrk = ws2.getRow(iRow)
+    iExtBrk.getCell(COL.B).value  = 'Exterior'
+    iExtBrk.getCell(COL.AQ).value = { formula: `=SUM(AQ${dayIntStartRow}:AQ${intDayEndRow})`, result: r2(dayIntExt) }
+    iExtBrk.eachCell({ includeEmpty: false }, cell => {
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: LIGHT_ORG_I } }
+      cell.font = { italic: true, bold: true, size: 9 }
+      cell.border = { top: { style: 'hair' }, bottom: { style: 'hair' }, left: { style: 'hair' }, right: { style: 'hair' } }
+      cell.alignment = { horizontal: 'center' }
+    })
+    iRow++
+    // Combined Day Total row
     const dr = ws2.getRow(iRow)
     dr.getCell(COL.A).value  = new Date(date)
     dr.getCell(COL.A).numFmt = 'DD-MM-YYYY'
     dr.getCell(COL.B).value  = 'Day Total'
-    dr.getCell(COL.AO).value = r2(dayIntAC)
-    dr.getCell(COL.AP).value = r2(dayIntNAC)
-    dr.getCell(COL.AQ).value = r2(dayIntExt)
-    dr.getCell(COL.BH).value = r2(dayIntBH)
+    dr.getCell(COL.AO).value = { formula: `=SUM(AO${dayIntStartRow}:AO${intDayEndRow})`, result: r2(dayIntAC) }
+    dr.getCell(COL.AP).value = { formula: `=SUM(AP${dayIntStartRow}:AP${intDayEndRow})`, result: r2(dayIntNAC) }
+    dr.getCell(COL.AQ).value = { formula: `=SUM(AQ${dayIntStartRow}:AQ${intDayEndRow})`, result: r2(dayIntExt) }
+    dr.getCell(COL.BH).value = { formula: `=SUM(BH${dayIntStartRow}:BH${intDayEndRow})`, result: r2(dayIntBH) }
     dr.eachCell({ includeEmpty: false }, cell => {
       cell.fill   = { type: 'pattern', pattern: 'solid', fgColor: { argb: TOTAL_BG } }
       cell.font   = { bold: true, size: 9 }
