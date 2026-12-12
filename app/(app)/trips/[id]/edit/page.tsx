@@ -69,7 +69,20 @@ export default function EditTripPage() {
         fetch(`/api/train-master?train_no=${encodeURIComponent(trip.train_no)}`)
           .then(r => r.json())
           .then(tm => {
-            setPositions(tm.positions ?? [])
+            const tmPositions: Position[] = tm.positions ?? []
+            const tmPosSet = new Set(tmPositions.map((p: Position) => p.position))
+
+            // Add extra coaches from saved scores not in train_master
+            // Mirrors export route fallback: unknown coach_type → 'GSLRD' (NAC)
+            const extraPositions: Position[] = []
+            for (const row of (data.scores ?? [])) {
+              const pos = Number(row.position)
+              if (pos > 0 && !intSet.has(pos) && !tmPosSet.has(pos)) {
+                extraPositions.push({ position: pos, coach_type: 'GSLRD' })
+              }
+            }
+            const merged = [...tmPositions, ...extraPositions].sort((a, b) => a.position - b.position)
+            setPositions(merged)
             setTrainRequiredMp(tm.required_mp ?? null)
           })
           .catch(() => {})
