@@ -19,6 +19,7 @@ export const COACH_TYPE_MAP: Record<string, CoachCategory> = {
   LWSCZAC: 'NAC',
   LWLRRM:  'GEN',
   LWGRD:   'GEN',
+  INT:     'GEN',  // Intensive — handled separately; excluded from NAC count
 }
 
 /** Returns AC/NAC/GEN category for billing. VB maps to AC. */
