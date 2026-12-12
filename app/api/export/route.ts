@@ -212,10 +212,15 @@ export async function GET(req: Request) {
 
   let dayAOTotal = 0, dayAPTotal = 0, dayAQTotal = 0, dayBHTotal = 0
   let grandAO = 0, grandAP = 0, grandAQ = 0, grandBH = 0
+  // Track AC/NAC/Ext data row numbers for Day Total D-col formulas
+  let dayACRows: number[] = [], dayNACRows: number[] = [], dayExtRows: number[] = []
+  let dayACCount = 0, dayNACCount = 0, dayExtCount = 0
 
   for (const [date, trips] of byDate) {
     const dayStartRow = currentRow
     dayAOTotal = 0; dayAPTotal = 0; dayAQTotal = 0; dayBHTotal = 0
+    dayACRows = []; dayNACRows = []; dayExtRows = []
+    dayACCount = 0; dayNACCount = 0; dayExtCount = 0
 
     for (const trip of trips) {
       const tripId    = trip.id as number
@@ -378,6 +383,14 @@ export async function GET(req: Request) {
       writeSection(nacRowNum, 'NAC',      nacScores, nacRateG, nacRateNG, nacSlabResult, LIGHT_GREEN)
       writeSection(extRowNum, 'Exterior', extScores, extRateG, extRateNG, extSlabResult, LIGHT_ORG)
 
+      // Track row numbers for Day Total D-col formulas
+      dayACRows.push(acRowNum)
+      dayNACRows.push(nacRowNum)
+      if (!acwp) dayExtRows.push(extRowNum)
+      dayACCount += acScores.length
+      dayNACCount += nacScores.length
+      dayExtCount += extScores.length
+
       // ── Data row merges: A, B, AR, AS, AT-BH across 3 rows per train ────
       const r1 = acRowNum, r3 = extRowNum
       ws.mergeCells(r1, COL.A,  r3, COL.A)
@@ -405,46 +418,19 @@ export async function GET(req: Request) {
       currentRow += 3
     }
 
-    // ── Day breakdown rows (AC / NAC / Exterior) + combined Day Total ────
+    // ── Day Total rows — 3-row format matching reference ──────────────────
     const dayEndRow = currentRow - 1
-    // AC breakdown sub-row
-    const acBrkRow = ws.getRow(currentRow)
-    acBrkRow.getCell(COL.B).value  = 'AC'
-    acBrkRow.getCell(COL.AO).value = { formula: `=SUM(AO${dayStartRow}:AO${dayEndRow})`, result: r2(dayAOTotal) }
-    acBrkRow.eachCell({ includeEmpty: false }, cell => {
-      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: LIGHT_BLUE } }
-      cell.font = { italic: true, bold: true, size: 9 }
-      cell.border = { top: { style: 'hair' }, bottom: { style: 'hair' }, left: { style: 'hair' }, right: { style: 'hair' } }
-      cell.alignment = { horizontal: 'center' }
-    })
-    currentRow++
-    // NAC breakdown sub-row
-    const nacBrkRow = ws.getRow(currentRow)
-    nacBrkRow.getCell(COL.B).value  = 'NAC'
-    nacBrkRow.getCell(COL.AP).value = { formula: `=SUM(AP${dayStartRow}:AP${dayEndRow})`, result: r2(dayAPTotal) }
-    nacBrkRow.eachCell({ includeEmpty: false }, cell => {
-      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: LIGHT_GREEN } }
-      cell.font = { italic: true, bold: true, size: 9 }
-      cell.border = { top: { style: 'hair' }, bottom: { style: 'hair' }, left: { style: 'hair' }, right: { style: 'hair' } }
-      cell.alignment = { horizontal: 'center' }
-    })
-    currentRow++
-    // Exterior breakdown sub-row
-    const extBrkRow = ws.getRow(currentRow)
-    extBrkRow.getCell(COL.B).value  = 'Exterior'
-    extBrkRow.getCell(COL.AQ).value = { formula: `=SUM(AQ${dayStartRow}:AQ${dayEndRow})`, result: r2(dayAQTotal) }
-    extBrkRow.eachCell({ includeEmpty: false }, cell => {
-      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: LIGHT_ORG } }
-      cell.font = { italic: true, bold: true, size: 9 }
-      cell.border = { top: { style: 'hair' }, bottom: { style: 'hair' }, left: { style: 'hair' }, right: { style: 'hair' } }
-      cell.alignment = { horizontal: 'center' }
-    })
-    currentRow++
-    // Combined Day Total row
+    const dACFormula  = dayACRows.length  ? dayACRows.map(r => `D${r}`).join('+')  : '0'
+    const dNACFormula = dayNACRows.length ? dayNACRows.map(r => `D${r}`).join('+') : '0'
+    const dExtFormula = dayExtRows.length ? dayExtRows.map(r => `D${r}`).join('+') : '0'
+
+    // Row 1: "Day Total" / AC — carries all penalty SUM formulas
     const totRow = ws.getRow(currentRow)
     totRow.getCell(COL.A).value  = new Date(date)
     totRow.getCell(COL.A).numFmt = 'DD-MM-YYYY'
     totRow.getCell(COL.B).value  = 'Day Total'
+    totRow.getCell(COL.C).value  = 'AC'
+    totRow.getCell(COL.D).value  = { formula: `=${dACFormula}`, result: dayACCount }
     totRow.getCell(COL.AO).value = { formula: `=SUM(AO${dayStartRow}:AO${dayEndRow})`, result: r2(dayAOTotal) }
     totRow.getCell(COL.AP).value = { formula: `=SUM(AP${dayStartRow}:AP${dayEndRow})`, result: r2(dayAPTotal) }
     totRow.getCell(COL.AQ).value = { formula: `=SUM(AQ${dayStartRow}:AQ${dayEndRow})`, result: r2(dayAQTotal) }
@@ -452,7 +438,31 @@ export async function GET(req: Request) {
     totRow.eachCell({ includeEmpty: false }, cell => {
       cell.fill   = { type: 'pattern', pattern: 'solid', fgColor: { argb: TOTAL_BG } }
       cell.font   = { bold: true, size: 9 }
-      cell.border = { top: { style: 'thin' }, bottom: { style: 'thin' } }
+      cell.border = { top: { style: 'thin' }, bottom: { style: 'hair' } }
+      cell.alignment = { horizontal: 'center' }
+    })
+    currentRow++
+
+    // Row 2: NAC coach count
+    const nacTotRow = ws.getRow(currentRow)
+    nacTotRow.getCell(COL.C).value = 'NAC'
+    nacTotRow.getCell(COL.D).value = { formula: `=${dNACFormula}`, result: dayNACCount }
+    nacTotRow.eachCell({ includeEmpty: false }, cell => {
+      cell.fill   = { type: 'pattern', pattern: 'solid', fgColor: { argb: TOTAL_BG } }
+      cell.font   = { bold: true, size: 9 }
+      cell.border = { top: { style: 'hair' }, bottom: { style: 'hair' } }
+      cell.alignment = { horizontal: 'center' }
+    })
+    currentRow++
+
+    // Row 3: Exterior coach count
+    const extTotRow = ws.getRow(currentRow)
+    extTotRow.getCell(COL.C).value = 'Exterior'
+    extTotRow.getCell(COL.D).value = { formula: `=${dExtFormula}`, result: dayExtCount }
+    extTotRow.eachCell({ includeEmpty: false }, cell => {
+      cell.fill   = { type: 'pattern', pattern: 'solid', fgColor: { argb: TOTAL_BG } }
+      cell.font   = { bold: true, size: 9 }
+      cell.border = { top: { style: 'hair' }, bottom: { style: 'thin' } }
       cell.alignment = { horizontal: 'center' }
     })
 
@@ -587,6 +597,9 @@ export async function GET(req: Request) {
   // ── Intensive data rows ──────────────────────────────────────────────
   let iRow = 5
   let igAC = 0, igNAC = 0, igExt = 0, igBH = 0
+  // Track row numbers for Intensive Day Total D-col formulas
+  let intACRows: number[] = [], intNACRows: number[] = [], intExtRows: number[] = []
+  let intACCount = 0, intNACCount = 0, intExtCount = 0
   const intPageBreaks: number[] = []
   let intDateCount = 0
 
@@ -598,6 +611,8 @@ export async function GET(req: Request) {
     let dayIntAC = 0, dayIntNAC = 0, dayIntExt = 0, dayIntBH = 0
     let anyIntensive = false
     const dayIntStartRow = iRow   // first potential row for this date
+    intACRows = []; intNACRows = []; intExtRows = []
+    intACCount = 0; intNACCount = 0; intExtCount = 0
 
     for (const trip of trips) {
       const tripId  = trip.id as number
@@ -728,6 +743,14 @@ export async function GET(req: Request) {
       writeIntRow(iRow + 1, 'NAC',      nacInt, 'score',    nacRateG, nacRateNG, nacIntSlab, COL.AP, LIGHT_LAVNAC, false, nacIntValid.length)
       writeIntRow(iRow + 2, 'Exterior', allInt, 'extScore', extRateG, extRateNG, extIntSlab, COL.AQ, LIGHT_ORG_I,  false, allIntValid.length)
 
+      // Track row numbers for Intensive Day Total D-col formulas
+      intACRows.push(iRow)
+      intNACRows.push(iRow + 1)
+      if (!intAcwp) intExtRows.push(iRow + 2)
+      intACCount  += acIntValid.length
+      intNACCount += nacIntValid.length
+      intExtCount += intAcwp ? 0 : allIntValid.length
+
       // Merge A, B, AR, AS, AT-BH across 3 rows (same pattern as Normal sheet)
       const r1 = iRow, r3 = iRow + 2
       ws2.mergeCells(r1, COL.A,  r3, COL.A)
@@ -754,46 +777,19 @@ export async function GET(req: Request) {
 
     if (!anyIntensive) continue
 
-    // ── Intensive breakdown rows (AC / NAC / Exterior) + combined Day Total
+    // ── Intensive Day Total — 3-row format matching reference ─────────────
     const intDayEndRow = iRow - 1
-    // AC breakdown
-    const iAcBrk = ws2.getRow(iRow)
-    iAcBrk.getCell(COL.B).value  = 'AC'
-    iAcBrk.getCell(COL.AO).value = { formula: `=SUM(AO${dayIntStartRow}:AO${intDayEndRow})`, result: r2(dayIntAC) }
-    iAcBrk.eachCell({ includeEmpty: false }, cell => {
-      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: LIGHT_PURPLE } }
-      cell.font = { italic: true, bold: true, size: 9 }
-      cell.border = { top: { style: 'hair' }, bottom: { style: 'hair' }, left: { style: 'hair' }, right: { style: 'hair' } }
-      cell.alignment = { horizontal: 'center' }
-    })
-    iRow++
-    // NAC breakdown
-    const iNacBrk = ws2.getRow(iRow)
-    iNacBrk.getCell(COL.B).value  = 'NAC'
-    iNacBrk.getCell(COL.AP).value = { formula: `=SUM(AP${dayIntStartRow}:AP${intDayEndRow})`, result: r2(dayIntNAC) }
-    iNacBrk.eachCell({ includeEmpty: false }, cell => {
-      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: LIGHT_LAVNAC } }
-      cell.font = { italic: true, bold: true, size: 9 }
-      cell.border = { top: { style: 'hair' }, bottom: { style: 'hair' }, left: { style: 'hair' }, right: { style: 'hair' } }
-      cell.alignment = { horizontal: 'center' }
-    })
-    iRow++
-    // Exterior breakdown
-    const iExtBrk = ws2.getRow(iRow)
-    iExtBrk.getCell(COL.B).value  = 'Exterior'
-    iExtBrk.getCell(COL.AQ).value = { formula: `=SUM(AQ${dayIntStartRow}:AQ${intDayEndRow})`, result: r2(dayIntExt) }
-    iExtBrk.eachCell({ includeEmpty: false }, cell => {
-      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: LIGHT_ORG_I } }
-      cell.font = { italic: true, bold: true, size: 9 }
-      cell.border = { top: { style: 'hair' }, bottom: { style: 'hair' }, left: { style: 'hair' }, right: { style: 'hair' } }
-      cell.alignment = { horizontal: 'center' }
-    })
-    iRow++
-    // Combined Day Total row
+    const iACFormula  = intACRows.length  ? intACRows.map(r => `D${r}`).join('+')  : '0'
+    const iNACFormula = intNACRows.length ? intNACRows.map(r => `D${r}`).join('+') : '0'
+    const iExtFormula = intExtRows.length ? intExtRows.map(r => `D${r}`).join('+') : '0'
+
+    // Row 1: "Day Total" / AC — carries all penalty SUM formulas
     const dr = ws2.getRow(iRow)
     dr.getCell(COL.A).value  = new Date(date)
     dr.getCell(COL.A).numFmt = 'DD-MM-YYYY'
     dr.getCell(COL.B).value  = 'Day Total'
+    dr.getCell(COL.C).value  = 'AC'
+    dr.getCell(COL.D).value  = { formula: `=${iACFormula}`, result: intACCount }
     dr.getCell(COL.AO).value = { formula: `=SUM(AO${dayIntStartRow}:AO${intDayEndRow})`, result: r2(dayIntAC) }
     dr.getCell(COL.AP).value = { formula: `=SUM(AP${dayIntStartRow}:AP${intDayEndRow})`, result: r2(dayIntNAC) }
     dr.getCell(COL.AQ).value = { formula: `=SUM(AQ${dayIntStartRow}:AQ${intDayEndRow})`, result: r2(dayIntExt) }
@@ -801,9 +797,34 @@ export async function GET(req: Request) {
     dr.eachCell({ includeEmpty: false }, cell => {
       cell.fill   = { type: 'pattern', pattern: 'solid', fgColor: { argb: TOTAL_BG } }
       cell.font   = { bold: true, size: 9 }
-      cell.border = { top: { style: 'thin' }, bottom: { style: 'thin' } }
+      cell.border = { top: { style: 'thin' }, bottom: { style: 'hair' } }
       cell.alignment = { horizontal: 'center' }
     })
+    iRow++
+
+    // Row 2: NAC coach count
+    const iNacDr = ws2.getRow(iRow)
+    iNacDr.getCell(COL.C).value = 'NAC'
+    iNacDr.getCell(COL.D).value = { formula: `=${iNACFormula}`, result: intNACCount }
+    iNacDr.eachCell({ includeEmpty: false }, cell => {
+      cell.fill   = { type: 'pattern', pattern: 'solid', fgColor: { argb: TOTAL_BG } }
+      cell.font   = { bold: true, size: 9 }
+      cell.border = { top: { style: 'hair' }, bottom: { style: 'hair' } }
+      cell.alignment = { horizontal: 'center' }
+    })
+    iRow++
+
+    // Row 3: Exterior coach count
+    const iExtDr = ws2.getRow(iRow)
+    iExtDr.getCell(COL.C).value = 'Exterior'
+    iExtDr.getCell(COL.D).value = { formula: `=${iExtFormula}`, result: intExtCount }
+    iExtDr.eachCell({ includeEmpty: false }, cell => {
+      cell.fill   = { type: 'pattern', pattern: 'solid', fgColor: { argb: TOTAL_BG } }
+      cell.font   = { bold: true, size: 9 }
+      cell.border = { top: { style: 'hair' }, bottom: { style: 'thin' } }
+      cell.alignment = { horizontal: 'center' }
+    })
+
     igAC  += dayIntAC
     igNAC += dayIntNAC
     igExt += dayIntExt
