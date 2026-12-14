@@ -116,7 +116,7 @@ export async function GET(req: Request) {
   // ── Style header rows 2-4 ───────────────────────────────────────────────
   for (let r = 2; r <= 4; r++) {
     ws.getRow(r).eachCell(cell => {
-      cell.font      = { bold: true, color: { argb: 'FFFFFFFF' } }
+      cell.font      = { bold: true, size: 11, color: { argb: 'FFFFFFFF' } }
       cell.fill      = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F4E79' } }
       cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }
       cell.border    = {
@@ -208,7 +208,7 @@ export async function GET(req: Request) {
   const LIGHT_BLUE  = 'FFD6E4F7'
   const LIGHT_GREEN = 'FFD6F5D6'
   const LIGHT_ORG   = 'FFFDE9D9'
-  const TOTAL_BG    = 'FFFFF2CC'
+  const TOTAL_BG    = 'FFD2B48C'  // Tan – Day Total
 
   let dayAOTotal = 0, dayAPTotal = 0, dayAQTotal = 0, dayBHTotal = 0
   let grandAO = 0, grandAP = 0, grandAQ = 0, grandBH = 0
@@ -358,17 +358,20 @@ export async function GET(req: Request) {
 
         // Style
         row.eachCell({ includeEmpty: false }, cell => {
-          cell.fill   = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } }
+          cell.fill   = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFFFF' } }
           cell.border = {
-            top: { style: 'hair' }, bottom: { style: 'hair' },
-            left: { style: 'hair' }, right: { style: 'hair' },
+            top: { style: 'thin' }, bottom: { style: 'thin' },
+            left: { style: 'thin' }, right: { style: 'thin' },
           }
           cell.alignment = { horizontal: 'center', vertical: 'middle' }
-          cell.font = { size: 9 }
+          cell.font = { size: 17, color: { argb: 'FF000000' } }
         })
-        row.getCell(COL.A).font = { size: 9, bold: true }
-        row.getCell(COL.B).font = { size: 9, bold: true }
-        row.getCell(COL.C).font = { size: 9, bold: true }
+        row.getCell(COL.A).font = { size: 17, bold: true, color: { argb: 'FF000000' } }
+        row.getCell(COL.B).font = { size: 17, bold: true, color: { argb: 'FF000000' } }
+        row.getCell(COL.C).font = { size: 17, bold: true, color: { argb: 'FF000000' } }
+        const _penCol = section === 'AC' ? COL.AO : section === 'NAC' ? COL.AP : COL.AQ
+        row.getCell(_penCol).numFmt = '0.00'
+        row.height = 25.20
       }
 
       // BH = penalties 1-13 (user-entered) + penalty 14 (auto-calc from manpower)
@@ -438,10 +441,15 @@ export async function GET(req: Request) {
     totRow.getCell(COL.BH).value = { formula: `=SUM(BH${dayStartRow}:BH${dayEndRow})`, result: r2(dayBHTotal) }
     totRow.eachCell({ includeEmpty: false }, cell => {
       cell.fill   = { type: 'pattern', pattern: 'solid', fgColor: { argb: TOTAL_BG } }
-      cell.font   = { bold: true, size: 9 }
-      cell.border = { top: { style: 'thin' }, bottom: { style: 'hair' } }
+      cell.font   = { bold: true, size: 17, color: { argb: 'FF000000' } }
+      cell.border = { top: { style: 'thin' }, bottom: { style: 'thin' } }
       cell.alignment = { horizontal: 'center' }
     })
+    totRow.getCell(COL.AO).numFmt = '0.00'
+    totRow.getCell(COL.AP).numFmt = '0.00'
+    totRow.getCell(COL.AQ).numFmt = '0.00'
+    totRow.getCell(COL.BH).numFmt = '0.00'
+    totRow.height = 25.20
     currentRow++
 
     // Row 2: NAC coach count
@@ -450,10 +458,11 @@ export async function GET(req: Request) {
     nacTotRow.getCell(COL.D).value = { formula: `=${dNACFormula}`, result: dayNACCount }
     nacTotRow.eachCell({ includeEmpty: false }, cell => {
       cell.fill   = { type: 'pattern', pattern: 'solid', fgColor: { argb: TOTAL_BG } }
-      cell.font   = { bold: true, size: 9 }
-      cell.border = { top: { style: 'hair' }, bottom: { style: 'hair' } }
+      cell.font   = { bold: true, size: 17, color: { argb: 'FF000000' } }
+      cell.border = { top: { style: 'thin' }, bottom: { style: 'thin' } }
       cell.alignment = { horizontal: 'center' }
     })
+    nacTotRow.height = 25.20
     currentRow++
 
     // Row 3: Exterior coach count
@@ -462,10 +471,11 @@ export async function GET(req: Request) {
     extTotRow.getCell(COL.D).value = { formula: `=${dExtFormula}`, result: dayExtCount }
     extTotRow.eachCell({ includeEmpty: false }, cell => {
       cell.fill   = { type: 'pattern', pattern: 'solid', fgColor: { argb: TOTAL_BG } }
-      cell.font   = { bold: true, size: 9 }
-      cell.border = { top: { style: 'hair' }, bottom: { style: 'thin' } }
+      cell.font   = { bold: true, size: 17, color: { argb: 'FF000000' } }
+      cell.border = { top: { style: 'thin' }, bottom: { style: 'thin' } }
       cell.alignment = { horizontal: 'center' }
     })
+    extTotRow.height = 25.20
 
     // Merge A, B, and penalty cols (AO/AP/AQ/BH) across all 3 Day Total rows
     const dayTotEnd = currentRow
@@ -497,6 +507,10 @@ export async function GET(req: Request) {
     cell.border = { top: { style: 'medium' }, bottom: { style: 'medium' } }
     cell.alignment = { horizontal: 'center' }
   })
+  gtRow.getCell(COL.AO).numFmt = '0.00'
+  gtRow.getCell(COL.AP).numFmt = '0.00'
+  gtRow.getCell(COL.AQ).numFmt = '0.00'
+  gtRow.getCell(COL.BH).numFmt = '0.00'
 
   // ── Column widths ────────────────────────────────────────────────────
   ws.getColumn(COL.A).width = 12
@@ -510,6 +524,7 @@ export async function GET(req: Request) {
 
   // ── Freeze top rows ──────────────────────────────────────────────────
   ws.views = [{ state: 'frozen', xSplit: 6, ySplit: 5 }]
+  ;(ws.views[0] as any).view = 'pageBreakPreview'
 
   // ── Print setup (landscape, A4, fit to 1 page wide, repeat header rows) ──
   ws.pageSetup.orientation    = 'landscape'
@@ -578,7 +593,7 @@ export async function GET(req: Request) {
   const PURPLE = 'FF4B0082'
   for (let r = 2; r <= 4; r++) {
     ws2.getRow(r).eachCell(cell => {
-      cell.font      = { bold: true, color: { argb: 'FFFFFFFF' } }
+      cell.font      = { bold: true, size: 11, color: { argb: 'FFFFFFFF' } }
       cell.fill      = { type: 'pattern', pattern: 'solid', fgColor: { argb: PURPLE } }
       cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }
       cell.border    = {
@@ -711,11 +726,12 @@ export async function GET(req: Request) {
           ws2.mergeCells(rowNum, COL.G, rowNum, COL.G + 23)
           for (let col = COL.AE; col <= COL.AN; col++) row.getCell(col).value = 0
           row.eachCell({ includeEmpty: false }, cell => {
-            cell.fill      = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } }
-            cell.border    = { top: { style: 'hair' }, bottom: { style: 'hair' }, left: { style: 'hair' }, right: { style: 'hair' } }
+            cell.fill      = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFFFF' } }
+            cell.border    = { top: { style: 'thin' }, bottom: { style: 'thin' }, left: { style: 'thin' }, right: { style: 'thin' } }
             cell.alignment = { horizontal: 'center', vertical: 'middle' }
-            cell.font      = { size: 9 }
+            cell.font      = { size: 17, color: { argb: 'FF000000' } }
           })
+          row.height = 25.20
           return
         }
 
@@ -739,14 +755,16 @@ export async function GET(req: Request) {
         }
 
         row.eachCell({ includeEmpty: false }, cell => {
-          cell.fill      = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } }
-          cell.border    = { top: { style: 'hair' }, bottom: { style: 'hair' }, left: { style: 'hair' }, right: { style: 'hair' } }
+          cell.fill      = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFFFF' } }
+          cell.border    = { top: { style: 'thin' }, bottom: { style: 'thin' }, left: { style: 'thin' }, right: { style: 'thin' } }
           cell.alignment = { horizontal: 'center', vertical: 'middle' }
-          cell.font      = { size: 9 }
+          cell.font      = { size: 17, color: { argb: 'FF000000' } }
         })
-        row.getCell(COL.A).font = { size: 9, bold: true }
-        row.getCell(COL.B).font = { size: 9, bold: true }
-        row.getCell(COL.C).font = { size: 9, bold: true }
+        row.getCell(COL.A).font = { size: 17, bold: true, color: { argb: 'FF000000' } }
+        row.getCell(COL.B).font = { size: 17, bold: true, color: { argb: 'FF000000' } }
+        row.getCell(COL.C).font = { size: 17, bold: true, color: { argb: 'FF000000' } }
+        if (slab) row.getCell(penaltyCol).numFmt = '0.00'
+        row.height = 25.20
       }
 
       writeIntRow(iRow,     'AC',       acInt,  'score',    acRateG,  acRateNG,  acIntSlab,  COL.AO, LIGHT_PURPLE, true,  acIntValid.length)
@@ -807,10 +825,15 @@ export async function GET(req: Request) {
     dr.getCell(COL.BH).value = { formula: `=SUM(BH${dayIntStartRow}:BH${intDayEndRow})`, result: r2(dayIntBH) }
     dr.eachCell({ includeEmpty: false }, cell => {
       cell.fill   = { type: 'pattern', pattern: 'solid', fgColor: { argb: TOTAL_BG } }
-      cell.font   = { bold: true, size: 9 }
-      cell.border = { top: { style: 'thin' }, bottom: { style: 'hair' } }
+      cell.font   = { bold: true, size: 17, color: { argb: 'FF000000' } }
+      cell.border = { top: { style: 'thin' }, bottom: { style: 'thin' } }
       cell.alignment = { horizontal: 'center' }
     })
+    dr.getCell(COL.AO).numFmt = '0.00'
+    dr.getCell(COL.AP).numFmt = '0.00'
+    dr.getCell(COL.AQ).numFmt = '0.00'
+    dr.getCell(COL.BH).numFmt = '0.00'
+    dr.height = 25.20
     iRow++
 
     // Row 2: NAC coach count
@@ -819,10 +842,11 @@ export async function GET(req: Request) {
     iNacDr.getCell(COL.D).value = { formula: `=${iNACFormula}`, result: intNACCount }
     iNacDr.eachCell({ includeEmpty: false }, cell => {
       cell.fill   = { type: 'pattern', pattern: 'solid', fgColor: { argb: TOTAL_BG } }
-      cell.font   = { bold: true, size: 9 }
-      cell.border = { top: { style: 'hair' }, bottom: { style: 'hair' } }
+      cell.font   = { bold: true, size: 17, color: { argb: 'FF000000' } }
+      cell.border = { top: { style: 'thin' }, bottom: { style: 'thin' } }
       cell.alignment = { horizontal: 'center' }
     })
+    iNacDr.height = 25.20
     iRow++
 
     // Row 3: Exterior coach count
@@ -831,10 +855,11 @@ export async function GET(req: Request) {
     iExtDr.getCell(COL.D).value = { formula: `=${iExtFormula}`, result: intExtCount }
     iExtDr.eachCell({ includeEmpty: false }, cell => {
       cell.fill   = { type: 'pattern', pattern: 'solid', fgColor: { argb: TOTAL_BG } }
-      cell.font   = { bold: true, size: 9 }
-      cell.border = { top: { style: 'hair' }, bottom: { style: 'thin' } }
+      cell.font   = { bold: true, size: 17, color: { argb: 'FF000000' } }
+      cell.border = { top: { style: 'thin' }, bottom: { style: 'thin' } }
       cell.alignment = { horizontal: 'center' }
     })
+    iExtDr.height = 25.20
 
     // Merge A, B, and penalty cols (AO/AP/AQ/BH) across all 3 Intensive Day Total rows
     ws2.mergeCells(intTotStart, COL.A,  iRow, COL.A)
@@ -867,6 +892,10 @@ export async function GET(req: Request) {
       cell.border = { top: { style: 'medium' }, bottom: { style: 'medium' } }
       cell.alignment = { horizontal: 'center' }
     })
+    igRow.getCell(COL.AO).numFmt = '0.00'
+    igRow.getCell(COL.AP).numFmt = '0.00'
+    igRow.getCell(COL.AQ).numFmt = '0.00'
+    igRow.getCell(COL.BH).numFmt = '0.00'
   }
 
   // Column widths for intensive sheet
@@ -880,6 +909,7 @@ export async function GET(req: Request) {
   for (let i = COL.AE; i <= COL.BH; i++) ws2.getColumn(i).width = 10
 
   ws2.views = [{ state: 'frozen', xSplit: 6, ySplit: 4 }]
+  ;(ws2.views[0] as any).view = 'pageBreakPreview'
 
   // ── Print setup for Intensive sheet ──────────────────────────────────
   ws2.pageSetup.orientation    = 'landscape'
