@@ -290,6 +290,10 @@ export async function GET(req: Request) {
       const acSlabResult  = acValid.length  ? calcSlabs(acValid.map(x => x.score),   acRateNG,  15) : null
       const nacSlabResult = nacValid.length ? calcSlabs(nacValid.map(x => x.score),  nacRateNG, 15) : null
       const extSlabResult = acwp ? null : (extValid.length ? calcSlabs(extValid.map(x => x.score), extRateNG, 3) : null)
+      // Slab COUNTS (AE:AI) include ALL coaches (even <50%); penalties/D-count use valid only
+      const acCountSlab  = acScores.length  ? calcSlabs(acScores.map(x => x.score),  acRateNG,  15) : null
+      const nacCountSlab = nacScores.length ? calcSlabs(nacScores.map(x => x.score), nacRateNG, 15) : null
+      const extCountSlab = acwp ? null : (extScores.length ? calcSlabs(extScores.map(x => x.score), extRateNG, 3) : null)
 
       dayAOTotal += acSlabResult?.totalPenalty  ?? 0
       dayAPTotal += nacSlabResult?.totalPenalty ?? 0
@@ -308,6 +312,7 @@ export async function GET(req: Request) {
         slab: ReturnType<typeof calcSlabs> | null,
         bg: string,
         validCount: number,
+        countSlab: ReturnType<typeof calcSlabs> | null,
       ) {
         const row = ws.getRow(rowNum)
 
@@ -343,20 +348,20 @@ export async function GET(req: Request) {
           for (const { pos, score } of sectionScores) {
             row.getCell(COL.G + pos - 1).value = score
           }
+          row.getCell(COL.AE).value = countSlab?.slab86to100 ?? 0
+          row.getCell(COL.AF).value = countSlab?.slab76to85  ?? 0
+          row.getCell(COL.AG).value = countSlab?.slab66to75  ?? 0
+          row.getCell(COL.AH).value = countSlab?.slab50to65  ?? 0
+          row.getCell(COL.AI).value = countSlab?.slabBelow50 ?? 0
           if (slab) {
-            row.getCell(COL.AE).value = slab.slab86to100
-            row.getCell(COL.AF).value = slab.slab76to85
-            row.getCell(COL.AG).value = slab.slab66to75
-            row.getCell(COL.AH).value = slab.slab50to65
-            row.getCell(COL.AI).value = slab.slabBelow50
             row.getCell(COL.AJ).value = 0
             row.getCell(COL.AK).value = slab.penalty5pct
             row.getCell(COL.AL).value = slab.penalty10pct
             row.getCell(COL.AM).value = slab.penalty20pct
             row.getCell(COL.AN).value = slab.penalty100pct
           } else {
-            // All coaches <50% — zero out slab and penalty columns
-            for (let col = COL.AE; col <= COL.AN; col++) row.getCell(col).value = 0
+            // All coaches <50% — penalty columns zero (slab counts above still shown)
+            for (let col = COL.AJ; col <= COL.AN; col++) row.getCell(col).value = 0
           }
         }
 
@@ -393,9 +398,9 @@ export async function GET(req: Request) {
       dayBHTotal += tripBH
       grandBH    += tripBH
 
-      writeSection(acRowNum,  'AC',       acScores,  acRateG,  acRateNG,  acSlabResult,  LIGHT_BLUE,  acValid.length)
-      writeSection(nacRowNum, 'NAC',      nacScores, nacRateG, nacRateNG, nacSlabResult, LIGHT_GREEN, nacValid.length)
-      writeSection(extRowNum, 'Exterior', extScores, extRateG, extRateNG, extSlabResult, LIGHT_ORG,   extValid.length)
+      writeSection(acRowNum,  'AC',       acScores,  acRateG,  acRateNG,  acSlabResult,  LIGHT_BLUE,  acValid.length,  acCountSlab)
+      writeSection(nacRowNum, 'NAC',      nacScores, nacRateG, nacRateNG, nacSlabResult, LIGHT_GREEN, nacValid.length, nacCountSlab)
+      writeSection(extRowNum, 'Exterior', extScores, extRateG, extRateNG, extSlabResult, LIGHT_ORG,   extValid.length, extCountSlab)
 
       // Track row numbers for Day Total D-col formulas
       dayACRows.push(acRowNum)
@@ -697,6 +702,10 @@ export async function GET(req: Request) {
       const nacIntSlab = nacIntValid.length ? calcSlabs(nacIntValid.map(c => c.score),    nacRateNG, 18) : null
       const extIntSlab = (!intAcwp && allIntValid.length) ? calcSlabs(allIntValid.map(c => c.extScore), extRateNG, 3) : null
 
+      const acIntCount  = acInt.length  ? calcSlabs(acInt.map(c => c.score),   acRateNG,  18) : null
+      const nacIntCount = nacInt.length ? calcSlabs(nacInt.map(c => c.score),  nacRateNG, 18) : null
+      const extIntCount = (!intAcwp && allInt.length) ? calcSlabs(allInt.map(c => c.extScore), extRateNG, 3) : null
+
       dayIntAC  += acIntSlab?.totalPenalty  ?? 0
       dayIntNAC += nacIntSlab?.totalPenalty ?? 0
       dayIntExt += extIntSlab?.totalPenalty ?? 0
@@ -713,6 +722,7 @@ export async function GET(req: Request) {
         bg: string,
         isFirst: boolean,
         validCount: number,
+        countSlab: ReturnType<typeof calcSlabs> | null,
       ) {
         const row = ws2.getRow(rowNum)
         if (isFirst) {
@@ -751,12 +761,12 @@ export async function GET(req: Request) {
           row.getCell(COL.G + c.seq - 1).value = c[scoreKey]
         }
 
+        row.getCell(COL.AE).value = countSlab?.slab86to100 ?? 0
+        row.getCell(COL.AF).value = countSlab?.slab76to85  ?? 0
+        row.getCell(COL.AG).value = countSlab?.slab66to75  ?? 0
+        row.getCell(COL.AH).value = countSlab?.slab50to65  ?? 0
+        row.getCell(COL.AI).value = countSlab?.slabBelow50 ?? 0
         if (slab) {
-          row.getCell(COL.AE).value = slab.slab86to100
-          row.getCell(COL.AF).value = slab.slab76to85
-          row.getCell(COL.AG).value = slab.slab66to75
-          row.getCell(COL.AH).value = slab.slab50to65
-          row.getCell(COL.AI).value = slab.slabBelow50
           row.getCell(COL.AJ).value = 0
           row.getCell(COL.AK).value = slab.penalty5pct
           row.getCell(COL.AL).value = slab.penalty10pct
@@ -764,8 +774,8 @@ export async function GET(req: Request) {
           row.getCell(COL.AN).value = slab.penalty100pct
           row.getCell(penaltyCol).value = { formula: `=SUM(AJ${rowNum}:AN${rowNum})`, result: r2(slab.totalPenalty) }
         } else {
-          // All coaches <50% — zero out slab and penalty columns
-          for (let col = COL.AE; col <= COL.AN; col++) row.getCell(col).value = 0
+          // All coaches <50% — penalty columns zero (slab counts above still shown)
+          for (let col = COL.AJ; col <= COL.AN; col++) row.getCell(col).value = 0
         }
 
         row.eachCell({ includeEmpty: false }, cell => {
@@ -781,9 +791,9 @@ export async function GET(req: Request) {
         row.height = 25.20
       }
 
-      writeIntRow(iRow,     'AC',       acInt,  'score',    acRateG,  acRateNG,  acIntSlab,  COL.AO, LIGHT_PURPLE, true,  acIntValid.length)
-      writeIntRow(iRow + 1, 'NAC',      nacInt, 'score',    nacRateG, nacRateNG, nacIntSlab, COL.AP, LIGHT_LAVNAC, false, nacIntValid.length)
-      writeIntRow(iRow + 2, 'Exterior', allInt, 'extScore', extRateG, extRateNG, extIntSlab, COL.AQ, LIGHT_ORG_I,  false, allIntValid.length)
+      writeIntRow(iRow,     'AC',       acInt,  'score',    acRateG,  acRateNG,  acIntSlab,  COL.AO, LIGHT_PURPLE, true,  acIntValid.length,  acIntCount)
+      writeIntRow(iRow + 1, 'NAC',      nacInt, 'score',    nacRateG, nacRateNG, nacIntSlab, COL.AP, LIGHT_LAVNAC, false, nacIntValid.length, nacIntCount)
+      writeIntRow(iRow + 2, 'Exterior', allInt, 'extScore', extRateG, extRateNG, extIntSlab, COL.AQ, LIGHT_ORG_I,  false, allIntValid.length, extIntCount)
 
       // Track row numbers for Intensive Day Total D-col formulas
       intACRows.push(iRow)
