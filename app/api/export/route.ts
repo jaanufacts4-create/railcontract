@@ -354,6 +354,9 @@ export async function GET(req: Request) {
             row.getCell(COL.AL).value = slab.penalty10pct
             row.getCell(COL.AM).value = slab.penalty20pct
             row.getCell(COL.AN).value = slab.penalty100pct
+          } else {
+            // All coaches <50% — zero out slab and penalty columns
+            for (let col = COL.AE; col <= COL.AN; col++) row.getCell(col).value = 0
           }
         }
 
@@ -760,6 +763,9 @@ export async function GET(req: Request) {
           row.getCell(COL.AM).value = slab.penalty20pct
           row.getCell(COL.AN).value = slab.penalty100pct
           row.getCell(penaltyCol).value = { formula: `=SUM(AJ${rowNum}:AN${rowNum})`, result: r2(slab.totalPenalty) }
+        } else {
+          // All coaches <50% — zero out slab and penalty columns
+          for (let col = COL.AE; col <= COL.AN; col++) row.getCell(col).value = 0
         }
 
         row.eachCell({ includeEmpty: false }, cell => {
