@@ -420,12 +420,12 @@ export async function GET(req: Request) {
       const vbNorm = Object.keys(scoreMap)
         .filter(pos => isVB(typeMap[Number(pos)] ?? '')).length
       const nagg = getAgg(date)
-      nagg.normAC     += acScores.length
-      nagg.normNAC    += nacScores.length
-      nagg.normExt    += extScores.length
+      nagg.normAC     += acValid.length
+      nagg.normNAC    += nacValid.length
+      nagg.normExt    += extValid.length
       nagg.normVB     += vbNorm
-      nagg.normACPen  += acSlabResult.totalPenalty
-      nagg.normNACPen += nacSlabResult.totalPenalty
+      nagg.normACPen  += acSlabResult?.totalPenalty ?? 0
+      nagg.normNACPen += nacSlabResult?.totalPenalty ?? 0
       nagg.normExtPen += extSlabResult?.totalPenalty ?? 0
       nagg.normBH     += tripBH
 
