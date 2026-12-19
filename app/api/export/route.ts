@@ -282,12 +282,17 @@ export async function GET(req: Request) {
         for (const { pos } of nacScores) extScores.push({ pos, score: extScoreMap[pos] ?? 3 })
       }
 
-      const acSlabResult  = calcSlabs(acScores.map(x => x.score),  acRateNG,  15)
-      const nacSlabResult = calcSlabs(nacScores.map(x => x.score), nacRateNG, 15)
-      const extSlabResult = acwp ? null : calcSlabs(extScores.map(x => x.score), extRateNG, 3)
+      // < 50% rating coaches → excluded from count and penalty (same logic as Intensive)
+      const acValid  = acScores.filter(x => (x.score / 15) * 100 >= 50)
+      const nacValid = nacScores.filter(x => (x.score / 15) * 100 >= 50)
+      const extValid = extScores.filter(x => (x.score / 3)  * 100 >= 50)
 
-      dayAOTotal += acSlabResult.totalPenalty
-      dayAPTotal += nacSlabResult.totalPenalty
+      const acSlabResult  = acValid.length  ? calcSlabs(acValid.map(x => x.score),   acRateNG,  15) : null
+      const nacSlabResult = nacValid.length ? calcSlabs(nacValid.map(x => x.score),  nacRateNG, 15) : null
+      const extSlabResult = acwp ? null : (extValid.length ? calcSlabs(extValid.map(x => x.score), extRateNG, 3) : null)
+
+      dayAOTotal += acSlabResult?.totalPenalty  ?? 0
+      dayAPTotal += nacSlabResult?.totalPenalty ?? 0
       dayAQTotal += extSlabResult?.totalPenalty ?? 0
 
       const acRowNum  = currentRow
@@ -302,6 +307,7 @@ export async function GET(req: Request) {
         rateNG: number,
         slab: ReturnType<typeof calcSlabs> | null,
         bg: string,
+        validCount: number,
       ) {
         const row = ws.getRow(rowNum)
 
@@ -332,7 +338,7 @@ export async function GET(req: Request) {
             row.getCell(col).value = 0
           }
         } else {
-          row.getCell(COL.D).value = sectionScores.length
+          row.getCell(COL.D).value = validCount
           // Fill coach scores in G to AD
           for (const { pos, score } of sectionScores) {
             row.getCell(COL.G + pos - 1).value = score
@@ -351,10 +357,12 @@ export async function GET(req: Request) {
           }
         }
 
-        // Set section penalty total column (Excel SUM formula for transparency)
-        if (section === 'AC')       row.getCell(COL.AO).value = { formula: `=SUM(AJ${rowNum}:AN${rowNum})`, result: acSlabResult.totalPenalty }
-        if (section === 'NAC')      row.getCell(COL.AP).value = { formula: `=SUM(AJ${rowNum}:AN${rowNum})`, result: nacSlabResult.totalPenalty }
-        if (section === 'Exterior') row.getCell(COL.AQ).value = { formula: `=SUM(AJ${rowNum}:AN${rowNum})`, result: extSlabResult?.totalPenalty ?? 0 }
+        // Set section penalty total column — only when valid coaches exist (slab not null)
+        if (slab) {
+          if (section === 'AC')       row.getCell(COL.AO).value = { formula: `=SUM(AJ${rowNum}:AN${rowNum})`, result: slab.totalPenalty }
+          if (section === 'NAC')      row.getCell(COL.AP).value = { formula: `=SUM(AJ${rowNum}:AN${rowNum})`, result: slab.totalPenalty }
+          if (section === 'Exterior') row.getCell(COL.AQ).value = { formula: `=SUM(AJ${rowNum}:AN${rowNum})`, result: slab.totalPenalty }
+        }
 
         // Style
         row.eachCell({ includeEmpty: false }, cell => {
@@ -382,17 +390,17 @@ export async function GET(req: Request) {
       dayBHTotal += tripBH
       grandBH    += tripBH
 
-      writeSection(acRowNum,  'AC',       acScores,  acRateG,  acRateNG,  acSlabResult,  LIGHT_BLUE)
-      writeSection(nacRowNum, 'NAC',      nacScores, nacRateG, nacRateNG, nacSlabResult, LIGHT_GREEN)
-      writeSection(extRowNum, 'Exterior', extScores, extRateG, extRateNG, extSlabResult, LIGHT_ORG)
+      writeSection(acRowNum,  'AC',       acScores,  acRateG,  acRateNG,  acSlabResult,  LIGHT_BLUE,  acValid.length)
+      writeSection(nacRowNum, 'NAC',      nacScores, nacRateG, nacRateNG, nacSlabResult, LIGHT_GREEN, nacValid.length)
+      writeSection(extRowNum, 'Exterior', extScores, extRateG, extRateNG, extSlabResult, LIGHT_ORG,   extValid.length)
 
       // Track row numbers for Day Total D-col formulas
       dayACRows.push(acRowNum)
       dayNACRows.push(nacRowNum)
       if (!acwp) dayExtRows.push(extRowNum)
-      dayACCount += acScores.length
-      dayNACCount += nacScores.length
-      dayExtCount += extScores.length
+      dayACCount  += acValid.length
+      dayNACCount += nacValid.length
+      dayExtCount += extValid.length
 
       // ── Data row merges: A, B, AR, AS, AT-BH across 3 rows per train ────
       const r1 = acRowNum, r3 = extRowNum
